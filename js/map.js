@@ -40,7 +40,8 @@ const QLMAP = (() => {
       minZoom: QL_CONF.minZoom, maxZoom: QL_CONF.maxZoom,
       zoomSnap: 0.25, zoomDelta: 0.5,
       center: ll(QL_CONF.homeView.center), zoom: QL_CONF.homeView.zoom,
-      maxBounds: L.latLngBounds(ll([-3400, -2700]), ll([5900, 5400])),
+      /* maxBounds 须大于最小级别下的整幅视窗（1440×900 @-3.5 ≈ 16.3×10.2km），否则取景被拉偏 */
+      maxBounds: L.latLngBounds(ll([-7000, -4600]), ll([9900, 6900])),
       maxBoundsViscosity: .7,
     });
     ["guo", "mang", "river", "wall", "axis", "ward", "office", "landmark",
@@ -49,6 +50,71 @@ const QLMAP = (() => {
     renderGates();
     renderTemples();
     renderAux();
+    /* 用户尚未动图时，窗口尺寸变化（含移动端转屏）重新取景；动过则尊重用户 */
+    map.on("zoomstart movestart", () => { if (!fitting) userMoved = true; });
+    map.on("zoomend", declutterLabels);
+    map.on("resize", () => {
+      if (userMoved || !map) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => fitHome(false), 160);
+    });
+    fitHome(false);
+  }
+
+  /* ── 标签避让：按优先级贪心放置，与已放者相交即隐藏（缩放结束后跑一次；平移不改变相对位置） ──
+     优先级：门/城名/水名（常显，占位不隐藏）> 选中寺 > 寺名 > 名物 > 里坊小字（仅 z≥-2 近观出现）。
+     全城取景后城内 11 寺挤在 350×460px 里，不做避让则「长秋寺/建中寺」等成堆互压（v10 亲验） */
+  function declutterLabels() {
+    if (!map || scene !== "city") return;
+    const mc = map.getContainer();
+    mc.classList.toggle("z-near", map.getZoom() >= -2);
+    const pri = e => e.classList.contains("hl") ? 1
+      : e.classList.contains("galab") ? 2
+      : e.classList.contains("bridgesym") ? 3
+      : e.classList.contains("wardlab") ? 4 : 0;
+    const els = Array.from(mc.querySelectorAll(
+      ".gatesym, .citylab, .riverlab, .axislab, .guolab, .manglab, .galab, .bridgesym, .wardlab"));
+    els.forEach(e => { e.style.display = ""; });
+    const placed = [];
+    els.map(e => ({ e, p: pri(e), r: e.getBoundingClientRect() }))
+      .filter(o => o.r.width > 0)
+      .sort((a, b) => a.p - b.p)
+      .forEach(o => {
+        const r = o.r, g = 2;
+        const hit = placed.some(p => r.left < p.right + g && r.right > p.left - g
+                                     && r.top < p.bottom + g && r.bottom > p.top - g);
+        if (hit) o.e.style.display = "none";
+        else placed.push(r);
+      });
+  }
+
+  /* 界面遮挡区 → fitBounds 内边距：地图通栏 fixed，左栏/顶栏/底栏压在上面，取景须避开（按实际 DOM 量，不手填） */
+  function uiInsets() {
+    const edge = (sel, k) => {
+      const e = document.querySelector(sel);
+      return e ? Math.round(e.getBoundingClientRect()[k]) : 0;
+    };
+    const railRight = Math.min(Math.max(0, edge("#rail", "right")), window.innerWidth * .3);
+    const top = Math.max(edge("#modes", "bottom"), edge("#searchwrap", "bottom"), 0);
+    const bottom = Math.max(0, window.innerHeight - edge("#fbar", "top"));
+    return { paddingTopLeft: [railRight + 8, top + 6], paddingBottomRight: [8, bottom + 6] };
+  }
+
+  /* 全城实界：43 寺 ∪ 内城（范围出自数据，不手填坐标） */
+  function cityContentBounds() {
+    return L.latLngBounds(QLZ.temples.map(t => t.pos).concat(QLZ.city.wall).map(ll));
+  }
+
+  let homeView = null, userMoved = false, fitting = false, resizeTimer = 0;
+  function fitHome(animate) {
+    if (!map) return;
+    fitting = true;
+    try {
+      map.fitBounds(cityContentBounds(), Object.assign({ animate: !!animate, duration: .8 }, uiInsets()));
+      homeView = { center: map.getCenter(), zoom: map.getZoom() };
+    } finally {
+      fitting = false;
+    }
   }
 
   /* ── 西行场景：宋云行纪 20 站小比例尺示意（无外部瓦片，自绘底） ── */
@@ -95,14 +161,16 @@ const QLMAP = (() => {
   function renderCity() {
     const c = QLZ.city;
     /* 外郭（虚界） */
+    /* 城垣/轴线的提示一律 sticky 跟随光标：非 sticky 时锚在多边形中心，中心一落到顶栏底下，
+       提示就被页签遮掉半截（v10 亲验缺陷） */
     L.polygon(c.guo.rect.map(ll), { className: "guoline", color: "#9a8f6d", weight: 1.2,
       dashArray: "6 8", fill: false, interactive: true })
-      .bindTooltip(`外郭示意 · ${c.guo.att}`, { direction: "top" }).addTo(layers.guo);
+      .bindTooltip(`外郭示意 · ${c.guo.att}`, { direction: "top", sticky: true }).addTo(layers.guo);
     label((-2620 + 5460) / 2, -1560, "外郭（东西二十里 · 南北十五里）", "guolab", layers.guo);
     /* 邙山 */
     L.polygon(c.mangshan.band.map(ll), { className: "mangband", color: "#a79a72",
       weight: 1, fill: true, fillColor: "#c9bd93", fillOpacity: .3 })
-      .bindTooltip(`邙山 · ${c.mangshan.att}`, { direction: "top" }).addTo(layers.mang);
+      .bindTooltip(`邙山 · ${c.mangshan.att}`, { direction: "top", sticky: true }).addTo(layers.mang);
     label((-2620 + 5460) / 2, 4620, "邙  山", "manglab", layers.mang);
     /* 河渠 */
     c.rivers.forEach(r => {
@@ -116,21 +184,21 @@ const QLMAP = (() => {
     /* 内城城墙 */
     L.polygon(c.wall.map(ll), { className: "wallface", color: "#5c5138", weight: 4,
       fillColor: "#efe9d2", fillOpacity: .45 })
-      .bindTooltip("北魏洛阳内城 · 示意轮廓 2,800×3,700m（考古常识量级）", { direction: "top" })
+      .bindTooltip("北魏洛阳内城 · 示意轮廓 2,800×3,700m（考古常识量级）", { direction: "top", sticky: true })
       .addTo(layers.wall);
     /* 宫城 + 金墉 */
     L.polygon(c.palace.map(ll), { color: "#8e2b22", weight: 2, fillColor: "#c8a06a",
       fillOpacity: .5 })
-      .bindTooltip("宫城（太极殿—阊阖门轴线）· 示意", { direction: "top" }).addTo(layers.wall);
+      .bindTooltip("宫城（太极殿—阊阖门轴线）· 示意", { direction: "top", sticky: true }).addTo(layers.wall);
     L.polygon(c.jintang.map(ll), { color: "#6b5a8e", weight: 2, fillColor: "#b9aede",
       fillOpacity: .55 })
-      .bindTooltip("金墉城 · 卷一「瑶光寺北有承明门，有金墉城，即魏氏所筑」", { direction: "top" })
+      .bindTooltip("金墉城 · 卷一「瑶光寺北有承明门，有金墉城，即魏氏所筑」", { direction: "top", sticky: true })
       .addTo(layers.wall);
     label(1550, 3480, "宫城", "citylab", layers.wall);
     label(250, 3400, "金墉城", "citylab small", layers.wall);
     /* 铜驼中轴 */
     L.polyline(c.axis.map(ll), { color: "#a8874a", weight: 2.6, dashArray: "10 6",
-      opacity: .9 }).bindTooltip("中轴御道（宣阳门—阊阖门）", { direction: "top" })
+      opacity: .9 }).bindTooltip("中轴御道（宣阳门—阊阖门）", { direction: "top", sticky: true })
       .addTo(layers.axis);
     label(1400, 1100, "御  道", "axislab", layers.axis);
   }
@@ -191,6 +259,7 @@ const QLMAP = (() => {
         interactive: false,
       }).addTo(layers.temple);
     });
+    declutterLabels();
   }
 
   /* ── 里坊 / 衙署 / 地标 ── */
@@ -268,13 +337,16 @@ const QLMAP = (() => {
       return;
     }
     if (!map) return;
-    map.fitBounds(L.latLngBounds(ll([-2700, -2400]), ll([5500, 5100])), { padding: [20, 20] });
+    /* 全图 = 外郭 + 邙山；同样避开界面遮挡区 */
+    map.fitBounds(L.latLngBounds(ll([-2700, -2400]), ll([5500, 5100])),
+      Object.assign({ animate: true, duration: .8 }, uiInsets()));
   }
 
   function home() {
     toCity();
     if (!map) return;
-    map.flyTo(ll(QL_CONF.homeView.center), QL_CONF.homeView.zoom, { duration: .8 });
+    if (!homeView) { fitHome(true); return; }
+    map.flyTo(homeView.center, homeView.zoom, { duration: .8 });
   }
 
   return {
