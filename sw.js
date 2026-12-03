@@ -3,19 +3,19 @@
    SHELL 外壳预存 · TEXTS 全文懒载（首查后整本离线）
    VERSION 与 index.html 的 ?v 同步递升（教训：勿加 ignoreSearch 把页面钉死旧版） */
 
-const VERSION = "v14";
+const VERSION = "v15";
 const SHELL = `qlg-${VERSION}-shell`;
 const TEXTS = `qlg-${VERSION}-texts`;
 
 const SHELL_FILES = [
   "./", "./index.html", "./manifest.json",
-  "./css/main.css?v=14",
-  "./vendor/leaflet.js", "./vendor/leaflet.css?v=14",
-  "./data/site_data.js?v=14", "./data/stats.js?v=14", "./data/sections.js?v=14", "./data/songyun.js?v=14",
+  "./css/main.css?v=15",
+  "./vendor/leaflet.js", "./vendor/leaflet.css?v=15",
+  "./data/site_data.js?v=15", "./data/stats.js?v=15", "./data/sections.js?v=15", "./data/songyun.js?v=15",
   "./icons/icon-192.png", "./icons/icon-512.png",
-  "./js/config.js?v=14", "./js/map.js?v=14", "./js/rail.js?v=14",
-  "./js/reader.js?v=14", "./js/search.js?v=14", "./js/stats.js?v=14",
-  "./js/bookmarks.js?v=14", "./js/export.js?v=14", "./js/app.js?v=14",
+  "./js/config.js?v=15", "./js/map.js?v=15", "./js/rail.js?v=15",
+  "./js/reader.js?v=15", "./js/search.js?v=15", "./js/stats.js?v=15",
+  "./js/bookmarks.js?v=15", "./js/export.js?v=15", "./js/app.js?v=15",
 ];
 
 self.addEventListener("install", e => {
