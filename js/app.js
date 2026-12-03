@@ -17,7 +17,7 @@ const QLAPP = (() => {
     if (ensureSections._p) return ensureSections._p;
     ensureSections._p = new Promise((ok, bad) => {
       const s = document.createElement("script");
-      s.src = "data/sections.js?v=11";
+      s.src = "data/sections.js?v=12";
       s.onload = ok;
       s.onerror = () => bad(new Error("sections.js 加载失败"));
       document.head.appendChild(s);
@@ -38,7 +38,8 @@ const QLAPP = (() => {
     bindUI();
     document.querySelector("#boot .go").addEventListener("click", () => {
       document.getElementById("boot").classList.add("off");
-      setTimeout(() => document.getElementById("boot").remove(), 700);
+      /* 700ms 内再点（双击/脚本轮询）会重复排定时器，首次移除后其余取到 null 即抛 TypeError——加守卫 */
+      setTimeout(() => { const b = document.getElementById("boot"); if (b) b.remove(); }, 700);
     });
     const m = QLZ.meta;
     document.getElementById("bookstat").textContent =

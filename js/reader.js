@@ -13,7 +13,7 @@ const QLREADER = (() => {
     if (ensureSections._p) return ensureSections._p;
     ensureSections._p = new Promise((ok, bad) => {
       const s = document.createElement("script");
-      s.src = "data/sections.js?v=11";
+      s.src = "data/sections.js?v=12";
       s.onload = ok;
       s.onerror = () => bad(new Error("sections.js 加载失败"));
       document.head.appendChild(s);
@@ -139,10 +139,12 @@ const QLREADER = (() => {
     timer = setTimeout(() => {
       timer = null;
       const host = pbody();
-      const top = host.scrollTop + 80;
+      /* 位置一律对滚动容器量：entry.offsetTop 的 offsetParent 是整个面板（混入面板头高度），
+         与 scrollTop 相比恒差一头——目标块永远被上一块顶掉、地址栏被改写成上一块（梦华站同源缺陷，一并修） */
+      const base = host.getBoundingClientRect().top;
       const els = [...host.querySelectorAll(".entry")];
       let best = 0;
-      els.forEach((e, k) => { if (e.offsetTop <= top) best = k; });
+      els.forEach((e, k) => { if (e.getBoundingClientRect().top - base <= 80) best = k; });
       const id = els[best] && els[best].dataset.id;
       if (id && id !== curId) {
         curId = id;
