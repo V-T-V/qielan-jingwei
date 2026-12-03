@@ -96,7 +96,8 @@ const QLMAP = (() => {
     };
     const railRight = Math.min(Math.max(0, edge("#rail", "right")), window.innerWidth * .3);
     const top = Math.max(edge("#modes", "bottom"), edge("#searchwrap", "bottom"), 0);
-    const bottom = Math.max(0, window.innerHeight - edge("#fbar", "top"));
+    const fbarTop = edge("#fbar", "top");
+    const bottom = fbarTop > 0 ? Math.max(0, window.innerHeight - fbarTop) : 0;   // 无底栏（断言页简化 DOM）即 0，否则底边距=整屏高、可用高度为负
     return { paddingTopLeft: [railRight + 8, top + 6], paddingBottomRight: [8, bottom + 6] };
   }
 
