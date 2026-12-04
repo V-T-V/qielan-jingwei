@@ -19,6 +19,9 @@ const QLMAP = (() => {
     const pn0 = document.getElementById("panel");
     if (pn0) new MutationObserver(declutterLabels)
       .observe(pn0, { attributes: true, attributeFilter: ["class"] });
+    /* 手机纲目抽屉开合同理：body.rail-open 一变即排一次（收起那一拍抽屉还在原位，隐着的照旧），滑动 300ms 收尾再排一次 */
+    new MutationObserver(() => { declutterLabels(); setTimeout(declutterLabels, 330); })
+      .observe(document.body, { attributes: true, attributeFilter: ["class"] });
   }
 
   /* ── 场景切换：城图（CRS.Simple）⇄ 西行（WGS84 无瓦片示意） ── */
@@ -90,7 +93,7 @@ const QLMAP = (() => {
       ".gatesym, .citylab, .riverlab, .axislab, .guolab, .manglab, .galab, .bridgesym, .wardlab"));
     els.forEach(e => { e.style.display = ""; });
     /* 界面遮挡物（左栏/页签/检索框/底栏/循读栏/已开面板）：探进文字盒超过 2px 才整条隐去，只压到内边距的留着 */
-    const obst = ["#rail", "#modes", "#searchwrap", "#fbar", "#readerbar:not(.hidden)", "#map .leaflet-control-zoom"]
+    const obst = ["#rail", "#railtoggle", "#modes", "#searchwrap", "#fbar", "#readerbar:not(.hidden)", "#map .leaflet-control-zoom"]
       .map(s => document.querySelector(s))
       .filter(e => e && e.getBoundingClientRect().width > 0)
       .map(e => e.getBoundingClientRect());
@@ -144,9 +147,15 @@ const QLMAP = (() => {
      基础留白 {l,t,r,b} = {24,92,12,50}：顶栏实测（页签 0–50 · 检索框 52–85）与底栏实测高 44px + 余量（1440×900）。 */
   function viewInsets(open) {
     const sz = map.getSize(), ins = { l: 24, t: 92, r: 12, b: 50 };
-    const rr = document.getElementById("rail");
-    if (rr && rr.getBoundingClientRect().width > 0) ins.l = Math.max(ins.l, rr.getBoundingClientRect().right + 24);
-    const pn = document.getElementById("panel");
+    const rr = document.getElementById("rail"), pn = document.getElementById("panel");
+    const tg = document.getElementById("railtoggle");
+    /* 手机抽屉态（「纲目」按钮显示着）：面板开着、随后必开，或抽屉正拉着（取景由抽屉里的点击触发，面板随即开、抽屉即收）——只留基础留白；
+       平时只让「纲目」按钮。不按拉开的抽屉 / 挪到抽屉右沿的按钮量：取景那一拍它们随即退场，按它们让位，关面板后目标偏到一侧
+       （寰宇实测：留白 282px，一道的州印挤在右侧 96px 窄带里）。屏外的左栏不能量矩形：宽度照旧 >0，滑动途中还量到半截 */
+    if (tg && getComputedStyle(tg).display !== "none") {
+      if (open === true || pn.classList.contains("open") || document.body.classList.contains("rail-open")) { /* 不让 */ }
+      else ins.l = Math.max(ins.l, tg.getBoundingClientRect().right + 12);
+    } else if (rr && rr.getBoundingClientRect().width > 0) ins.l = Math.max(ins.l, rr.getBoundingClientRect().right + 24);
     /* 显示与否看 getClientRects（display:none 即 0）——fixed 定位的元素 offsetParent 恒为 null，拿它判断会把面板整段跳过 */
     if (pn && pn.getClientRects().length && (open === true || pn.classList.contains("open"))){
       /* 抽屉还是卷宗看布局盒上缘：抽屉贴底（上缘落在容器下段），卷宗自顶栏下沿起。不能问计算样式 top 是否为 auto——
