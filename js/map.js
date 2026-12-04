@@ -90,7 +90,7 @@ const QLMAP = (() => {
       ".gatesym, .citylab, .riverlab, .axislab, .guolab, .manglab, .galab, .bridgesym, .wardlab"));
     els.forEach(e => { e.style.display = ""; });
     /* 界面遮挡物（左栏/页签/检索框/底栏/循读栏/已开面板）：探进文字盒超过 2px 才整条隐去，只压到内边距的留着 */
-    const obst = ["#rail", "#modes", "#searchwrap", "#fbar", "#readerbar:not(.hidden)"]
+    const obst = ["#rail", "#modes", "#searchwrap", "#fbar", "#readerbar:not(.hidden)", "#map .leaflet-control-zoom"]
       .map(s => document.querySelector(s))
       .filter(e => e && e.getBoundingClientRect().width > 0)
       .map(e => e.getBoundingClientRect());
@@ -100,6 +100,13 @@ const QLMAP = (() => {
     const pn = document.getElementById("panel");   // fixed 定位：offsetParent 为 null，offset 即视口坐标（页面不滚动）
     if (pn && pn.classList.contains("open"))
       obst.push({ left: pn.offsetLeft, top: pn.offsetTop, right: pn.offsetLeft + pn.offsetWidth, bottom: pn.offsetTop + pn.offsetHeight });
+    /* 窗口边同理：文字盒越出地图容器超过 2px，露出的也是半截（长条标注「外城（方圓四十里）」在手机上被右缘切去大半）。容器之外按四条遮挡带算，与界面遮挡物走同一条判法 */
+    const cr = mc.getBoundingClientRect();
+    obst.push(
+      { left: cr.left - 1e4, top: cr.top - 1e4, right: cr.left, bottom: cr.bottom + 1e4 },
+      { left: cr.right, top: cr.top - 1e4, right: cr.right + 1e4, bottom: cr.bottom + 1e4 },
+      { left: cr.left - 1e4, top: cr.top - 1e4, right: cr.right + 1e4, bottom: cr.top },
+      { left: cr.left - 1e4, top: cr.bottom, right: cr.right + 1e4, bottom: cr.bottom + 1e4 });
     const placed = [];
     els.map(e => ({ e, p: pri(e), r: e.getBoundingClientRect() }))
       .filter(o => o.r.width > 0)
